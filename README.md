@@ -15,6 +15,7 @@ server so scripts and AI agents can do the same.
 - **Works with:** any eero network on a free eero account. eero Plus
   features are not supported.
 - **Try it first:** demo mode runs on invented networks, no account needed.
+- **License:** [MIT](LICENSE), free and open source.
 
 > Mesh UI is an independent app and is not made by eero or Amazon. It talks
 > to eero's unofficial cloud API (the one the mobile app uses) and is not
@@ -212,3 +213,7 @@ careful with it on every platform:
 
 Account shows whether your session is saved in the keychain or held
 in memory.
+
+## License
+
+Mesh UI is free and open source under the [MIT License](LICENSE).
