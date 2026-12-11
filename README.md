@@ -6,7 +6,7 @@ usage, speed tests, profiles, guest Wi-Fi and network settings) in a
 proper window with room to see it all, plus a command line and an MCP
 server so scripts and AI agents can do the same.
 
-![Mesh UI Overview page, showing a demo network](website/public/img/overview.jpg)
+![Mesh UI Overview page, showing a demo network](website/public/img/overview-1.0.jpg)
 
 - **Get it:** [meshui.pkarma.com](https://meshui.pkarma.com) or the
   [latest release](https://github.com/pkkid/mesh-ui/releases/latest).
