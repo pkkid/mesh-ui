@@ -9,6 +9,7 @@
 import { z } from "zod";
 import type { Backend } from "../backend";
 import { BackendError, CommandError } from "../errors";
+import { DNS_FORMATS, dnsRecords, formatDnsRecords } from "../dnsExport";
 import { DEVICE_TYPE_IDS } from "../eero/map/device";
 import { nameList, toCsv } from "../format";
 import type * as M from "../model";
@@ -516,6 +517,38 @@ export const commands: AnyCommand[] = [
       if (p.limit) devices = devices.slice(0, p.limit);
       if (p.format === "csv") return toDeviceCsv(ctx, devices);
       return { devices: withShares(devices, all), summary: summarize(all, now, announced) };
+    },
+  }),
+
+  defineCommand({
+    id: "device.export",
+    label: "Export device names for DNS",
+    description:
+      "Writes the devices' names and IPv4 addresses as local DNS records, as text to save or paste. hosts: a hosts file (also Pi-hole's local DNS list); dnsmasq: host-record lines; adguard: a JSON list of AdGuard Home DNS rewrites ({domain, answer}). Names are lowercased into valid host names, and two devices with the same name get -2, -3. Offline devices are left out unless includeOffline is set, since their last IP may have moved.",
+    icon: "file-down",
+    effect: "query",
+    topic: "devices",
+    poll: POLL.devices,
+    params: z.object({
+      format: z.enum(DNS_FORMATS).optional().describe("Default hosts."),
+      domain: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/, "A domain such as lan or home.arpa.")
+        .max(120)
+        .optional()
+        .describe("Appended to each name (lan gives leo-ipad.lan). Without it, adguard rewrites use the bare name."),
+      includeOffline: z.boolean().optional(),
+      includeGuest: z.boolean().optional().describe("Guest network devices are left out by default."),
+    }),
+    run: async (ctx, p): Promise<string> => {
+      const now = ctx.now();
+      const all = knownDevices(await ctx.backend.device.list(ctx.net), now);
+      const devices = all.filter((d) => (p.includeOffline || d.connected) && (p.includeGuest || d.ssid !== "guest"));
+      const network = await ctx.backend.network.get(ctx.net).then((n) => n.name, () => null);
+      const domain = p.domain ?? null;
+      return formatDnsRecords(dnsRecords(devices, domain), p.format ?? "hosts", domain, network);
     },
   }),
 

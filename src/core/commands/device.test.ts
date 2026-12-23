@@ -854,3 +854,46 @@ describe("device writes (fake eero server)", () => {
     expect(p.profiles.length).toBeGreaterThan(0);
   });
 });
+
+describe("device.export (demo)", () => {
+  const run = async (params: Record<string, unknown> = {}) => demo().engine.execute<string>("device.export", params);
+
+  it("writes a hosts file of online, non-guest devices with an IPv4", async () => {
+    const r = await run({ domain: "lan" });
+    if (!r.ok) throw new Error(r.error.message);
+    const lines = r.result.split("\n").filter((l) => l && !l.startsWith("#"));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(l).toMatch(/^\d+\.\d+\.\d+\.\d+ [a-z0-9-]+\.lan [a-z0-9-]+$/);
+    const l = await list(demo().engine, { status: "online", ssid: "main" });
+    expect(lines.length).toBeLessThanOrEqual(l.devices.length);
+    const names = lines.map((x) => x.split(" ")[1]);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("includes offline and guest devices only when asked", async () => {
+    const count = async (extra: Record<string, unknown>) => {
+      const r = await run({ format: "dnsmasq", ...extra });
+      if (!r.ok) throw new Error(r.error.message);
+      return r.result.split("\n").filter((x) => x.startsWith("host-record=")).length;
+    };
+    const base = await count({});
+    expect(await count({ includeOffline: true })).toBeGreaterThanOrEqual(base);
+    expect(await count({ includeOffline: true, includeGuest: true })).toBeGreaterThanOrEqual(await count({ includeOffline: true }));
+  });
+
+  it("writes AdGuard rewrites as JSON", async () => {
+    const r = await run({ format: "adguard", domain: "home.arpa" });
+    if (!r.ok) throw new Error(r.error.message);
+    const rows = JSON.parse(r.result) as { domain: string; answer: string }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((x) => x.domain.endsWith(".home.arpa") && /^\d+\.\d+\.\d+\.\d+$/.test(x.answer))).toBe(true);
+  });
+
+  it("rejects an unknown format and a bad domain with bad_params", async () => {
+    for (const params of [{ format: "csv" }, { domain: "not a domain" }, { domain: "-x.lan" }]) {
+      const r = await run(params);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.code).toBe("bad_params");
+    }
+  });
+});
