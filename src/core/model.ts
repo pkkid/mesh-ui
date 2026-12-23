@@ -185,8 +185,26 @@ export type InternetVerdict = {
 /** A speed test this app started that has no result yet (`speedtest.run`). */
 export type SpeedTestRun = { networkId: Id; startedAt: Iso; resultAt: Iso };
 
+/** Typical and extreme results for one direction. `slowTail` is the 10th percentile (needs 10 tests), the speed nine tests in ten beat. */
+export type SpeedSpread = { median: number | null; slowTail: number | null; best: number | null; worst: number | null };
+
+export type DayPart = "overnight" | "morning" | "afternoon" | "evening";
+
+/** How steady the connection was over the whole window `speedtest.history` read, not just the `limit` rows returned. */
+export type SpeedStats = {
+  count: number;
+  down: SpeedSpread;
+  up: SpeedSpread;
+  /** Share of rated tests that reached 75% of the plan in every direction; null without a plan. */
+  atPlanPct: number | null;
+  /** The part of the day (network time zone) with the lowest median download, when two parts have 3 tests or more; else null. */
+  slowestPart: { part: DayPart; tests: number; medianDownMbps: number | null } | null;
+};
+
 export type SpeedHistory = {
   tests: SpeedTest[];
+  /** Null when no test in the window has a download figure. */
+  stats: SpeedStats | null;
   avg7d: { downMbps: number | null; upMbps: number | null };
   /** The test started from this process that is still waiting for its result, else null. */
   running: SpeedTestRun | null;

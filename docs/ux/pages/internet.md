@@ -59,6 +59,15 @@ Topbar: title "Internet", nothing after it (freshness is in the Refresh tooltip)
      plan. No line under the meter; with no plan, no share and an empty
      meter.
    - "Upload", "904 Mbps (75%)", meter.
+   - Rule, then a **range summary** (`text-xs` rows, muted label left, value
+     right in `font-medium tabular-nums`) from `speedtest.history` `stats`,
+     over every test in the chosen range: **Median download**, **Slowest 10%**
+     ("under 909 Mbps", only with 10 or more tests), **Tests at plan** (the
+     share of rated tests at 75% of the plan or more in both directions, only
+     with a plan; the tooltip says so) and **Slowest time** ("Evenings", the
+     part of the day, in the network's time zone, with the lowest median
+     download; only when two parts of the day have 3 tests or more). A row
+     shows only when core has its figure; with no tests the list reads "-".
    - Rule, then info note: "Values show 7d average. Tests run from the
      gateway to your ISP, so they show what Ziply delivers, not Wi-Fi speed
      in a room."
@@ -109,6 +118,7 @@ Topbar: title "Internet", nothing after it (freshness is in the Refresh tooltip)
 | Plan | `internet.get` (`plan` from `settings.json`) | On change |
 | Speed test chart, count, Export CSV | `speedtest.history {range: "all", limit: 200}` (or `"month"`) | 10 min, and after a test |
 | 7-day averages | `avg7d` of the same read (always the last 7 days) | As above |
+| Range summary (median, slowest 10%, tests at plan, slowest time) | `stats` of the same read (the whole range, not the `limit` rows) | As above |
 | Per hour chart and totals | `usage.get {scope: "network", range: "day"}` | 5 min |
 | Per day chart, average, today, busiest day | `usage.get {scope: "network", range: "week", cadence: "daily"}` | 5 min |
 | By device | `usage.breakdown {range, by: "device", top: 5}` (Others row folded in core) | 5 min |

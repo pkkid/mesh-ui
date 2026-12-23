@@ -81,6 +81,25 @@ describe("internet commands (demo)", () => {
     expect(csv.split("\n").find((l) => l.includes(",702,"))).toMatch(/,Poor\r?$/);
   });
 
+  it("speedtest.history stats cover every test in the range, not just the limit rows", async () => {
+    const engine = demoEngine({ settings: memorySettings({ planMbps: { [MAPLE]: { down: 1000, up: 1000 } } }) });
+    const all = await ok(engine.execute<M.SpeedHistory>("speedtest.history", { networkId: MAPLE, range: "all", limit: 200 }));
+    const one = await ok(engine.execute<M.SpeedHistory>("speedtest.history", { networkId: MAPLE, range: "all", limit: 1 }));
+    expect(one.tests).toHaveLength(1);
+    expect(one.stats).toEqual(all.stats);
+    const downs = all.tests.map((t) => t.downMbps ?? 0);
+    expect(all.stats?.count).toBe(all.tests.length);
+    expect(all.stats?.down.best).toBe(Math.max(...downs));
+    expect(all.stats?.down.worst).toBe(Math.min(...downs));
+    const great = all.tests.filter((t) => t.rating === "great").length;
+    expect(all.stats?.atPlanPct).toBeCloseTo((great / all.tests.filter((t) => t.rating).length) * 100);
+  });
+
+  it("speedtest.history stats have no share at plan without a plan", async () => {
+    const h = await ok(demoEngine().execute<M.SpeedHistory>("speedtest.history", { networkId: MAPLE }));
+    expect(h.stats?.atPlanPct).toBeNull();
+  });
+
   it("speedtest.history returns the week newest first with 7-day averages", async () => {
     const engine = demoEngine({ settings: memorySettings({ planMbps: { [MAPLE]: { down: 1000, up: 1000 } } }) });
     const week = await ok(engine.execute<M.SpeedHistory>("speedtest.history", { networkId: MAPLE }));

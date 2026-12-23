@@ -20,7 +20,7 @@ import { seriesColors } from "~/lib/chartColors";
 import { datedName, saveTextFile } from "~/lib/saveFile";
 import { cn } from "~/lib/utils";
 import { formatCount, formatMbps, formatPercent, networkClock } from "../../../../core/format";
-import type { Internet, Network, SpeedHistory as History } from "../../../../core/model";
+import type { DayPart, Internet, Network, SpeedHistory as History, SpeedStats } from "../../../../core/model";
 
 const RANGES = [
   { value: "month", label: "Last month" },
@@ -106,6 +106,8 @@ export function SpeedHistory({ id }: { id?: string }) {
               />
             </div>
             <div className="h-px bg-border" />
+            <RangeStats stats={history.data?.stats ?? null} className={fade} />
+            <div className="h-px bg-border" />
             <Footnote>
               Values show 7d average. Tests run from the gateway to your ISP, so they show what {isp} delivers, not Wi-Fi speed in a room.
             </Footnote>
@@ -128,6 +130,33 @@ export function SpeedHistory({ id }: { id?: string }) {
         </div>
       )}
     </Section>
+  );
+}
+
+const PART_LABEL: Record<DayPart, string> = { overnight: "Overnight", morning: "Mornings", afternoon: "Afternoons", evening: "Evenings" };
+
+/** Steadiness over the chosen range, from `speedtest.history` `stats`. A row shows only when core has the figure. */
+function RangeStats({ stats, className }: { stats: SpeedStats | null; className?: string }) {
+  const rows: [string, string, string?][] = [];
+  if (stats) {
+    rows.push(["Median download", formatMbps(stats.down.median)]);
+    if (stats.down.slowTail !== null) rows.push(["Slowest 10%", `under ${formatMbps(stats.down.slowTail)}`]);
+    if (stats.atPlanPct !== null) rows.push(["Tests at plan", formatPercent(stats.atPlanPct), "75% of plan or more, both ways"]);
+    if (stats.slowestPart) rows.push(["Slowest time", PART_LABEL[stats.slowestPart.part], `${formatMbps(stats.slowestPart.medianDownMbps)} median download`]);
+  }
+  return (
+    <dl className={cn("flex flex-col gap-2 text-xs transition-opacity", className)} aria-label="Speed test summary for this range">
+      {rows.length === 0 ? (
+        <div className="text-muted-foreground">-</div>
+      ) : (
+        rows.map(([label, value, hint]) => (
+          <div key={label} className="flex items-baseline justify-between gap-3" title={hint}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="font-medium tabular-nums">{value}</dd>
+          </div>
+        ))
+      )}
+    </dl>
   );
 }
 

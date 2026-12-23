@@ -15,6 +15,7 @@ import { CommandError } from "../errors";
 import { type CsvColumn, formatMbps, formatRelative, MISSING, toCsv } from "../format";
 import type * as M from "../model";
 import { POLL } from "../poll";
+import { speedStats } from "../speedStats";
 import { type AnyCommand, type CommandContext, defineCommand } from "../spec";
 
 const HOUR_MS = 3_600_000;
@@ -351,7 +352,7 @@ export const commands: AnyCommand[] = [
     id: "speedtest.history",
     label: "Speed test history",
     description:
-      "Speed tests newest first for the last week, month (30 days) or all that eero keeps, rated against your plan, plus 7-day averages and `running` (a test started with speedtest.run that has no result yet, else null). `format: \"csv\"` returns the Export CSV file.",
+      "Speed tests newest first for the last week, month (30 days) or all that eero keeps, rated against your plan, plus 7-day averages, `stats` (median, slow tail, best and worst, share of tests at plan and the slowest part of the day, over every test in the range, not just the `limit` rows) and `running` (a test started with speedtest.run that has no result yet, else null). `format: \"csv\"` returns the Export CSV file.",
     icon: "gauge",
     params: z.object({
       range: z.enum(["week", "month", "all"]).default("week"),
@@ -364,9 +365,10 @@ export const commands: AnyCommand[] = [
       const net = ctx.net;
       const now = ctx.now();
       const from = now - SPEEDTEST_RANGE_DAYS[p.range] * DAY_MS;
-      const [rows, plan] = await Promise.all([
+      const [rows, plan, tz] = await Promise.all([
         ctx.backend.internet.speedTests(net, { from: new Date(from).toISOString(), to: new Date(now).toISOString(), limit: SPEEDTEST_FETCH_LIMIT }),
         planFor(ctx, net),
+        p.format === "csv" ? null : ctx.backend.network.get(net).then((n) => n.timezone, () => null),
       ]);
       const sorted = [...rows].sort((a, b) => b.at.localeCompare(a.at));
       const pending = checkRunning(ctx, net, sorted);
@@ -375,6 +377,7 @@ export const commands: AnyCommand[] = [
       const week = sorted.filter((t) => Date.parse(t.at) >= now - 7 * DAY_MS);
       return {
         tests,
+        stats: speedStats(sorted.map((t) => rate(t, plan)), tz),
         avg7d: { downMbps: average(week.map((t) => t.downMbps)), upMbps: average(week.map((t) => t.upMbps)) },
         running: pending,
       };
